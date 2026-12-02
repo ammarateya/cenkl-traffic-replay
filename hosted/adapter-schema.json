@@ -1,0 +1,1 @@
+{"type":"object","properties":{"compose":{"type":"string"},"error":{"type":"string","description":"Empty on success"}},"required":["compose","error"],"additionalProperties":false}

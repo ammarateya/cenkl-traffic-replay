@@ -27,3 +27,11 @@ The service clones a public GitHub repository, records its exact commit, and ask
 Supported automatic presets are `gost`, `vmess`, `vless`, `trojan`, `vless-ws`, and `vision`. `smoke` (the default) replays `examples/flows.json` and saves a capture. `model` generates 200 synthetic flows of 30 TLS records each, runs the existing capture script, invokes `analyze-cenkl.sh`, and writes `report.json`. The report is available at `GET /api/jobs/{id}/report`. Its input is synthetic and its score is only a pipeline check, not a defensible estimate of real-world detectability. NaiveProxy and gRPC require their separate per-flow runner and remain manual.
 
 The service does not send email, run a 12-hour job, or turn agent-generated setup instructions directly into Docker commands. Those steps need reviewed adapters, bounded worker execution, representative input, and report interpretation.
+
+## Hosted submission pilot
+
+The Worker in `hosted/` serves the form and dispatches the submitted repository and configuration notes to GitHub Actions. Keep notes public-safe because workflow logs and the generated adapter follow the testbed repository's visibility. Email addresses stay with the Worker and email provider. The receipt confirms queue acceptance. The Actions run name includes the receipt ID. This workflow checks the three-record replay. The larger CENKL comparison remains available through the existing preset runner.
+
+Enable Actions and add the repository Actions secret `OPENAI_API_KEY`. Use GitHub-hosted runners for both jobs. The first generates an adapter and records the source revision. The second builds that revision on a fresh VM and runs the smoke test. Keep the submission code limited to trusted pilot participants.
+
+From `hosted/`, run `npx wrangler login`. Set each of the following with `npx wrangler secret put NAME`: `SUBMISSION_CODE` (pilot invitation), `GITHUB_TOKEN` (fine-grained token with Actions write scoped to the testbed), `RESEND_API_KEY`, and `RECEIPT_FROM` (verified sender). Run `npx wrangler deploy` and share the printed URL with pilot participants.

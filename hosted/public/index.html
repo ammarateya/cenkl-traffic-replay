@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Submit a proxy · CenKL</title>
+<style>body{max-width:38rem;margin:3rem auto;padding:0 1rem;font:1rem/1.5 system-ui}label{display:block;margin-top:1rem}input,textarea{width:100%;box-sizing:border-box;padding:.5rem;font:inherit}button{margin:1rem 0;padding:.5rem 1rem}</style>
+<h1>Submit a proxy for testing</h1><p>CenKL compares traffic patterns. This first test checks whether our client and destination can exchange three scheduled TLS records through your proxy.</p>
+<p>Share a public GitHub repository with build instructions for the proxy client and server. Include an example configuration and identify the transport you want tested. Use test settings only and leave out credentials.</p>
+<form><label>Repository URL<input required name="repo" type="url" placeholder="https://github.com/owner/project"></label><label>Configuration file or setup notes<textarea name="notes" maxlength="2000"></textarea></label><label>Receipt email<input required type="email" name="email"></label><label>Lab submission code<input required type="password" name="code"></label><button>Submit proxy</button></form>
+<p role="status"></p><script>
+document.querySelector('form').onsubmit=async e=>{
+ e.preventDefault();const button=e.target.querySelector('button'),status=document.querySelector('[role=status]');button.disabled=true;
+ try{const res=await fetch('/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});status.textContent=await res.text()}catch{status.textContent='Could not confirm submission. Check your email before retrying.'}finally{button.disabled=false}
+};
+</script></html>
