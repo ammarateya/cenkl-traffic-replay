@@ -59,3 +59,19 @@ jobs:
             sleep 2
           done
           exit 1
+  report:
+    needs: [prepare, smoke]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Summarize replay result
+        env:
+          SETUP: ${{ needs.prepare.result }}
+          REPLAY: ${{ needs.smoke.result }}
+        run: |
+          case "$REPLAY" in
+            success) result="Passed. The replay client completed and the destination reported three verified TLS records." ;;
+            skipped) result="Replay skipped. Setup job result was $SETUP." ;;
+            *) result="Replay job ended with status $REPLAY. See the smoke job log for the failing step." ;;
+          esac
+          printf '## Replay result\n\n%s\n' "$result" >> "$GITHUB_STEP_SUMMARY"
