@@ -1,4 +1,5 @@
 """Generate a proxy adapter from a bounded snapshot of public repository documentation."""
+import html
 import json
 import os
 import pathlib
@@ -31,6 +32,11 @@ request = urllib.request.Request("https://openrouter.ai/api/v1/chat/completions"
                                             "Content-Type": "application/json"})
 with urllib.request.urlopen(request, timeout=90) as response:
     answer = json.load(response)["choices"][0]["message"]["content"].strip()
+# Preserve the response even when the model returns invalid JSON.
+if summary_path := os.environ.get("GITHUB_STEP_SUMMARY"):
+    with open(summary_path, "a", encoding="utf-8") as summary:
+        summary.write("## Setup agent output\n\n<pre>" + html.escape(answer[:100000]) + "</pre>\n")
+
 adapter = json.loads(answer.removeprefix("```json").removesuffix("```").strip())
 if adapter["error"] or not adapter["compose"].strip():
     raise SystemExit("Model could not prepare this proxy adapter")
