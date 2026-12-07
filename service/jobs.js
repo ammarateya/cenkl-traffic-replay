@@ -20,7 +20,7 @@ export function parseGithubUrl(value) {
 export function validateSubmission(input) {
   if (!input || typeof input !== 'object') throw new Error('Expected a JSON object');
   if (input.type === 'github') return { type: 'github', url: parseGithubUrl(input.url) };
-  if (input.type === 'preset' && PRESETS.has(input.preset) && (input.sample === undefined || ['smoke', 'model'].includes(input.sample))) {
+  if (input.type === 'preset' && PRESETS.has(input.preset) && (input.sample === undefined || ['smoke', 'model', 'local50'].includes(input.sample))) {
     const request = { type: 'preset', preset: input.preset, sample: input.sample || 'smoke' };
     if (input.email) {
       if (request.sample !== 'model' || typeof input.email !== 'string' || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(input.email)) throw new Error('Invalid report email');
@@ -83,7 +83,8 @@ export class JobQueue {
       const job = await this.get(this.pending.shift());
       job.status = 'running'; job.updatedAt = new Date().toISOString(); await this.save(job);
       try {
-        if (job.request.type === 'github') await this.prepareGithub(job);
+        if (job.operation === 'analysis') await this.analyzeDemo(job);
+        else if (job.request.type === 'github') await this.prepareGithub(job);
         else await this.runPreset(job);
       } catch (error) {
         job.status = 'failed'; job.error = String(error?.message ?? error);
@@ -111,6 +112,12 @@ export class JobQueue {
       ['scripts/run-xray.sh', job.request.preset];
     if (job.request.preset === 'naive' || job.request.preset === 'grpc') throw new Error('Use the per-flow runner manually for this preset; automated setup is pending');
     let input = 'examples/flows.json';
+    if (job.request.sample === 'local50') {
+      const source = JSON.parse(await readFile(join(this.root, 'work/aaron-sample.json'), 'utf8'));
+      if (!Array.isArray(source.flows) || source.flows.length < 50) throw new Error('Need at least 50 flows in work/aaron-sample.json');
+      input = `work/service-jobs/${job.id}/flows.json`;
+      await writeFile(join(this.root, input), JSON.stringify({ flows: source.flows.slice(0, 50) }));
+    }
     if (job.request.sample === 'model') {
       const flows = Array.from({ length: 200 }, (_, index) => ({
         id: `synthetic-${index}`,
@@ -153,6 +160,33 @@ export class JobQueue {
           job.delivery.error = error.message;
         }
       }
-    } else job.status = 'smoke_passed';
+    } else job.status = job.request.sample === 'local50' ? 'replayed' : 'smoke_passed';
   }
+  async requestDemoAnalysis(id) {
+    const job = await this.get(id);
+    if (job.status !== 'replayed') throw new Error('Replay must finish before analysis');
+    job.status = 'queued';
+    job.operation = 'analysis';
+    await this.save(job);
+    this.pending.push(id);
+    queueMicrotask(() => this.drain());
+    return job;
+  }
+
+  async analyzeDemo(job) {
+    const output = await run('bash', ['scripts/analyze-cenkl.sh', job.runDirectory], {
+      cwd: this.root, env: { ...process.env, MIN_OUTER_FLOWS: '1' }
+    });
+    const dir = join(this.root, job.runDirectory);
+    const cumulative = JSON.parse(await readFile(join(dir, 'divergence-cumulative.json')));
+    const delta = JSON.parse(await readFile(join(dir, 'divergence-delta.json')));
+    const accepted = Number(output.match(/Zeek accepted (\d+)/)?.[1] ?? 0);
+    const report = { preset: job.request.preset, input: 'Aaron local sample, first 50 connections',
+      inputFlows: 50, acceptedOuterFlows: accepted, cumulative, delta,
+      caveat: 'Small demonstration sample. Scores can be unstable and are not a reliable detectability assessment.' };
+    await writeFile(join(this.storage, job.id, 'report.json'), JSON.stringify(report, null, 2));
+    job.report = `work/service-jobs/${job.id}/report.json`;
+    job.status = 'analyzed';
+  }
+
 }

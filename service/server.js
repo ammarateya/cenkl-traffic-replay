@@ -30,6 +30,7 @@ export function makeServer(jobQueue = queue) {
   return createServer(async (req, res) => {
     try {
       const path = new URL(req.url, 'http://localhost').pathname;
+      if (req.method === 'GET' && path === '/demo') return send(res, 200, await readFile(join(serviceDir, 'demo.html'), 'utf8'), 'text/html');
       if (req.method === 'GET' && path === '/') return send(res, 200, await readFile(join(serviceDir, 'index.html'), 'utf8'), 'text/html');
       if (req.method === 'POST' && path === '/api/jobs') {
         let body = '';
@@ -42,6 +43,8 @@ export function makeServer(jobQueue = queue) {
       }
       const match = path.match(/^\/api\/jobs\/([0-9a-f-]{36})$/);
       if (req.method === 'GET' && match) return send(res, 200, await jobQueue.get(match[1]));
+      const analysisMatch = path.match(/^\/api\/jobs\/([0-9a-f-]{36})\/analyze$/);
+      if (req.method === 'POST' && analysisMatch) return send(res, 202, await jobQueue.requestDemoAnalysis(analysisMatch[1]));
       const reportMatch = path.match(/^\/api\/jobs\/([0-9a-f-]{36})\/report$/);
       if (req.method === 'GET' && reportMatch) {
         const job = await jobQueue.get(reportMatch[1]);

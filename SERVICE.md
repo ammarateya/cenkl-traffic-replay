@@ -63,3 +63,15 @@ node service/report-cli.js work/service-jobs/JOB_ID/report.json send developer@e
 ```
 
 A developer can optionally enter their email when starting a local preset model job. The server then sends the result automatically with its configured SMTP settings. Job status records SMTP acceptance or a delivery failure. The explicit send command requests an AI explanation again when the key is set. Leave the key empty for a deterministic report. SMTP acceptance does not guarantee delivery. The hosted GitHub submission currently performs a smoke test only and does not pass developer email addresses to its workflow or trigger this report command. The full submitted-proxy-to-CENKL-to-email pipeline remains to be connected.
+
+## Local proxy replay demo
+
+Start Docker Desktop and set up CENKL with `scripts/setup-cenkl.sh`. Place Aaron's imported sample at `work/aaron-sample.json` (see [PROXY.md](PROXY.md) for the importer). Then run:
+
+```sh
+cd service
+npm install
+npm start
+```
+
+Open <http://127.0.0.1:8081/demo>. Choose GOST, VMess, VLESS, or Trojan. **Run 50 flows** replays the first 50 local connections and verifies them. **Run CENKL analysis** processes the saved proxy-link capture and displays the cumulative score. Fifty connections make an illustrative demo, and the score should not be treated as a reliable estimate. This demo lowers the normal 100-connection minimum; Zeek RTT and CENKL packet-count filters can reduce the number used further. The input and captures remain in `work/`.
