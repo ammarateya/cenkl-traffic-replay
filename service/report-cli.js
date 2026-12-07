@@ -14,7 +14,7 @@ if (!reportPath || !['preview', 'send'].includes(action) || (action === 'send' &
 try {
   const summary = summarizeReport(JSON.parse(await readFile(reportPath, 'utf8')));
   let explanation;
-  try { explanation = await explainReport(summary, { apiKey: process.env.OPENROUTER_API_KEY }); }
+  try { explanation = await explainReport(summary, { apiKey: process.env.OPENROUTER_API_KEY, model: process.env.OPENROUTER_MODEL || undefined }); }
   catch (error) { console.error(`AI explanation unavailable: ${error.message}`); }
   const report = formatReport(summary, explanation);
   if (action === 'preview') {

@@ -10,7 +10,7 @@
   <label for="type">Input</label>
   <select id="type"><option value="github">GitHub repository</option><option value="preset">Existing proxy configuration</option></select>
   <div id="github"><label for="url">GitHub URL</label><input id="url" placeholder="https://github.com/owner/repo" autocomplete="off"></div>
-  <div id="presetBox" hidden><label for="preset">Proxy</label><select id="preset"><option>gost</option><option>vmess</option><option>vless</option><option>trojan</option><option>vless-ws</option><option>vision</option></select><label for="sample">Run</label><select id="sample"><option value="smoke">Three-record smoke test</option><option value="model">200 synthetic flows and CENKL analysis</option></select></div>
+  <div id="presetBox" hidden><label for="preset">Proxy</label><select id="preset"><option>gost</option><option>vmess</option><option>vless</option><option>trojan</option><option>vless-ws</option><option>vision</option></select><label for="sample">Run</label><select id="sample"><option value="smoke">Three-record smoke test</option><option value="model">200 synthetic flows and CENKL analysis</option></select><label for="email">Email for model results (optional)</label><input id="email" type="email" placeholder="developer@example.com"></div>
   <button type="submit">Start job</button>
 </form>
 <p><small>New repositories stop at a setup candidate for review. Preset model runs use synthetic traffic and are only pipeline checks; their scores do not measure realistic detectability.</small></p>
@@ -21,7 +21,7 @@ const type=document.querySelector('#type'), github=document.querySelector('#gith
 type.onchange=()=>{github.hidden=type.value!=='github';presetBox.hidden=type.value!=='preset'};
 document.querySelector('#form').onsubmit=async e=>{
   e.preventDefault();document.querySelector('#emailPreview').hidden=true;result.textContent='Submitting…';
-  const data=type.value==='github'?{type:'github',url:document.querySelector('#url').value}:{type:'preset',preset:document.querySelector('#preset').value,sample:document.querySelector('#sample').value};
+  const data=type.value==='github'?{type:'github',url:document.querySelector('#url').value}:{type:'preset',preset:document.querySelector('#preset').value,sample:document.querySelector('#sample').value,email:document.querySelector('#email').value};
   try{
     const response=await fetch('/api/jobs',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
     const job=await response.json();if(!response.ok)throw Error(job.error);

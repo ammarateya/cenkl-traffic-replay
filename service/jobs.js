@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { explainReport, formatReport, sendReport, summarizeReport } from './report.js';
 
 export const PRESETS = new Set(['gost', 'vmess', 'vless', 'trojan', 'vless-ws', 'vision', 'naive', 'grpc']);
 
@@ -19,7 +20,14 @@ export function parseGithubUrl(value) {
 export function validateSubmission(input) {
   if (!input || typeof input !== 'object') throw new Error('Expected a JSON object');
   if (input.type === 'github') return { type: 'github', url: parseGithubUrl(input.url) };
-  if (input.type === 'preset' && PRESETS.has(input.preset) && (input.sample === undefined || ['smoke', 'model'].includes(input.sample))) return { type: 'preset', preset: input.preset, sample: input.sample || 'smoke' };
+  if (input.type === 'preset' && PRESETS.has(input.preset) && (input.sample === undefined || ['smoke', 'model'].includes(input.sample))) {
+    const request = { type: 'preset', preset: input.preset, sample: input.sample || 'smoke' };
+    if (input.email) {
+      if (request.sample !== 'model' || typeof input.email !== 'string' || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(input.email)) throw new Error('Invalid report email');
+      request.email = input.email;
+    }
+    return request;
+  }
   throw new Error('Choose a supported preset or a GitHub repository URL');
 }
 
@@ -127,6 +135,24 @@ export class JobQueue {
       await writeFile(join(this.storage, job.id, 'report.json'), JSON.stringify(report, null, 2));
       job.report = `work/service-jobs/${job.id}/report.json`;
       job.status = 'analyzed';
+      if (job.request.email) {
+        job.delivery = { status: 'sending' };
+        await this.save(job);
+        try {
+          const summary = summarizeReport(report);
+          let explanation;
+          try {
+            explanation = await explainReport(summary, { apiKey: process.env.OPENROUTER_API_KEY, model: process.env.OPENROUTER_MODEL || undefined });
+          } catch (error) {
+            job.delivery.aiWarning = error.message;
+          }
+          await sendReport({ to: job.request.email, from: process.env.SMTP_FROM, report: formatReport(summary, explanation) });
+          job.delivery.status = 'accepted';
+        } catch (error) {
+          job.delivery.status = 'failed';
+          job.delivery.error = error.message;
+        }
+      }
     } else job.status = 'smoke_passed';
   }
 }

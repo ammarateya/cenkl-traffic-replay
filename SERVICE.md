@@ -26,7 +26,7 @@ The service clones a public GitHub repository, records its exact commit, and ask
 
 Supported automatic presets are `gost`, `vmess`, `vless`, `trojan`, `vless-ws`, and `vision`. `smoke` (the default) replays `examples/flows.json` and saves a capture. `model` generates 200 synthetic flows of 30 TLS records each, runs the existing capture script, invokes `analyze-cenkl.sh`, and writes `report.json`. The report is available at `GET /api/jobs/{id}/report`. Its input is synthetic and its score is only a pipeline check, not a defensible estimate of real-world detectability. NaiveProxy and gRPC require their separate per-flow runner and remain manual.
 
-The service does not automatically deliver result emails, run a 12-hour job, or turn agent-generated setup instructions directly into Docker commands. Those steps need reviewed adapters, bounded worker execution, representative input, and report interpretation.
+The service does not run a 12-hour job, or turn agent-generated setup instructions directly into Docker commands. Those steps need reviewed adapters, bounded worker execution, representative input, and report interpretation.
 
 ## Hosted submission pilot
 
@@ -54,7 +54,7 @@ To configure email, copy the example and edit it with the settings from your SMT
 cp service/.env.example service/.env
 ```
 
-Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` and, if required, `SMTP_USER` and `SMTP_PASSWORD`. Port 587 uses STARTTLS. Set `SMTP_SECURE=true` for implicit TLS (typically port 465). Add `OPENROUTER_API_KEY` to the same file if you want an AI explanation in CLI reports. Both the service and report command load `service/.env`, regardless of the current working directory. Environment variables already set by your host take precedence. Restart the service after changes.
+Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` and, if required, `SMTP_USER` and `SMTP_PASSWORD`. Port 587 uses STARTTLS. Set `SMTP_SECURE=true` for implicit TLS (typically port 465). Add `OPENROUTER_API_KEY` and optionally `OPENROUTER_MODEL` to the same file to enable AI explanations in reports. The server uses OpenRouter; the provider and SMTP settings are managed by the server operator, not by developers submitting jobs. Both the service and report command load `service/.env`, regardless of the current working directory. Environment variables already set by your host take precedence. Restart the service after changes.
 
 To send a reviewed report, run:
 
@@ -62,4 +62,4 @@ To send a reviewed report, run:
 node service/report-cli.js work/service-jobs/JOB_ID/report.json send developer@example.com
 ```
 
-The explicit send command requests an AI explanation again when the key is set. Leave the key empty for a deterministic report. SMTP acceptance does not guarantee delivery. The hosted GitHub submission currently performs a smoke test only and does not pass developer email addresses to its workflow or trigger this report command. The full submitted-proxy-to-CENKL-to-email pipeline remains to be connected.
+A developer can optionally enter their email when starting a local preset model job. The server then sends the result automatically with its configured SMTP settings. Job status records SMTP acceptance or a delivery failure. The explicit send command requests an AI explanation again when the key is set. Leave the key empty for a deterministic report. SMTP acceptance does not guarantee delivery. The hosted GitHub submission currently performs a smoke test only and does not pass developer email addresses to its workflow or trigger this report command. The full submitted-proxy-to-CENKL-to-email pipeline remains to be connected.
