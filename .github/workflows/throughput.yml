@@ -1,0 +1,26 @@
+name: Four-hour GOST throughput
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare CESNET TLS-Year22 XS
+        run: |
+          mkdir -p work
+          pip install -q tables
+          curl -fLsS --retry 3 -o work/source.h5 'https://liberouter.org/datazoo/download?bucket=cesnet-tls-year22&file=CESNET-TLS-Year22-XS.h5'
+          docker compose -f compose.yaml build server
+      - name: Measure verified flows
+        run: python3 -u scripts/throughput.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: throughput
+          path: work/throughput.csv
+          retention-days: 14
