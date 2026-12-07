@@ -48,10 +48,18 @@ node service/report-cli.js work/service-jobs/JOB_ID/report.json preview
 
 The command writes a readable HTML file next to the JSON report. Optionally set `OPENROUTER_API_KEY` to request a brief AI explanation. Only a compact summary is sent to OpenRouter, never the capture or SMTP credentials. The report labels the explanation as AI-generated. If OpenRouter fails, it still produces the factual report. Review explanations for accuracy.
 
-To send a reviewed report, configure `SMTP_HOST`, `SMTP_PORT` (default 587 with STARTTLS), `SMTP_FROM`, and, if required, `SMTP_USER` and `SMTP_PASSWORD`. Set `SMTP_SECURE=true` for implicit TLS (typically port 465). Then explicitly run:
+To configure email, copy the example and edit it with the settings from your SMTP provider:
+
+```sh
+cp service/.env.example service/.env
+```
+
+Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` and, if required, `SMTP_USER` and `SMTP_PASSWORD`. Port 587 uses STARTTLS. Set `SMTP_SECURE=true` for implicit TLS (typically port 465). Add `OPENROUTER_API_KEY` to the same file if you want an AI explanation in CLI reports. Both the service and report command load `service/.env`, regardless of the current working directory. Environment variables already set by your host take precedence. Restart the service after changes.
+
+To send a reviewed report, run:
 
 ```sh
 node service/report-cli.js work/service-jobs/JOB_ID/report.json send developer@example.com
 ```
 
-The explicit send command requests an AI explanation again when the key is set. Use without the key for a deterministic report. SMTP acceptance does not guarantee delivery. The hosted GitHub submission currently performs a smoke test only and does not pass developer email addresses to its workflow or trigger this report command. The full submitted-proxy-to-CENKL-to-email pipeline remains to be connected.
+The explicit send command requests an AI explanation again when the key is set. Leave the key empty for a deterministic report. SMTP acceptance does not guarantee delivery. The hosted GitHub submission currently performs a smoke test only and does not pass developer email addresses to its workflow or trigger this report command. The full submitted-proxy-to-CENKL-to-email pipeline remains to be connected.

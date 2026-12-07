@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import dotenv from 'dotenv';
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -7,6 +8,7 @@ import { JobQueue } from './jobs.js';
 import { summarizeReport, formatReport } from './report.js';
 
 const serviceDir = dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: join(serviceDir, '.env'), quiet: true });
 const root = resolve(serviceDir, '..');
 const storage = join(root, 'work', 'service-jobs');
 const queue = new JobQueue(root, storage, async () => {

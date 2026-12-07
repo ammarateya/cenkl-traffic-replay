@@ -2,3 +2,7 @@
 /*.pem
 __pycache__/
 /service/node_modules/
+
+/service/.env
+/service/.env.*
+!/service/.env.example
