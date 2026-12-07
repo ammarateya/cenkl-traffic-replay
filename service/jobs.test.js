@@ -22,3 +22,25 @@ test('queue persists a completed job', async () => {
   assert.equal(saved.status, 'smoke_passed');
   assert.equal(saved.runDirectory, 'work/example');
 });
+
+test('setup chat resumes the original session and persists its answer', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'cenkl-chat-'));
+  let resumed;
+  const queue = new JobQueue(dir, join(dir, 'jobs'), async () => ({
+    resumeThread(id) {
+      resumed = id;
+      return { run: async message => ({ finalResponse: 'Use port 9001.' }) };
+    }
+  }));
+  await queue.init();
+  const { mkdir, writeFile } = await import('node:fs/promises');
+  const id = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+  await mkdir(join(dir, 'jobs', id));
+  await writeFile(join(dir, 'jobs', id, 'job.json'), JSON.stringify({ id, status: 'needs_review', threadId: 'thread-1', messages: [], request: { type: 'github' } }));
+  await queue.sendChat(id, 'Which port?');
+  while (queue.busy || queue.pending.length) await new Promise(resolve => setTimeout(resolve, 5));
+  const saved = await queue.get(id);
+  assert.equal(resumed, 'thread-1');
+  assert.equal(saved.status, 'needs_review');
+  assert.deepEqual(saved.messages.map(message => message.role), ['user', 'assistant']);
+});

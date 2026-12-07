@@ -15,6 +15,7 @@
 </form>
 <p><small>New repositories stop at a setup candidate for review. Preset model runs use synthetic traffic and are only pipeline checks; their scores do not measure realistic detectability.</small></p>
 <pre id="result" aria-live="polite">No job submitted.</pre>
+<form id="chat" hidden><label for="message">Continue setup conversation</label><input id="message" maxlength="4000" placeholder="Describe your configuration or answer the agent"><button>Send</button></form>
 <p><a id="emailPreview" hidden target="_blank" rel="noopener">View email preview</a></p>
 <script>
 const type=document.querySelector('#type'), github=document.querySelector('#github'), presetBox=document.querySelector('#presetBox'), result=document.querySelector('#result');
@@ -28,11 +29,28 @@ document.querySelector('#form').onsubmit=async e=>{
     result.textContent=`Job ${job.id}: queued`;
     const poll=setInterval(async()=>{
       try{const r=await fetch(`/api/jobs/${job.id}`);const j=await r.json();result.textContent=JSON.stringify(j,null,2)+(j.report?`\nReport: /api/jobs/${job.id}/report`:'')+(j.candidate?`\nCandidate: /api/jobs/${job.id}/candidate`:'');
+        if(j.status==='needs_review' && j.threadId){document.querySelector('#chat').hidden=false;document.querySelector('#chat').dataset.job=j.id;}
         if(j.status==='analyzed'){const link=document.querySelector('#emailPreview');link.href=`/api/jobs/${job.id}/email-preview`;link.hidden=false;}
         if(!['queued','running'].includes(j.status))clearInterval(poll);
       }catch(err){clearInterval(poll);result.textContent=String(err)}
     },1500);
   }catch(err){result.textContent=String(err)}
+};
+document.querySelector('#chat').onsubmit=async e=>{
+  e.preventDefault();
+  const form=e.target, button=form.querySelector('button'), input=document.querySelector('#message');
+  button.disabled=true;result.textContent='Agent is working…';
+  try {
+    const r=await fetch('/api/jobs/'+form.dataset.job+'/messages',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:input.value})});
+    if(!r.ok)throw Error((await r.json()).error);
+    input.value='';
+    for(;;){
+      await new Promise(resolve=>setTimeout(resolve,1500));
+      const job=await (await fetch('/api/jobs/'+form.dataset.job)).json();
+      result.textContent=(job.messages||[]).map(m=>m.role.toUpperCase()+': '+m.text).join('\n\n')+(job.error?'\n\n'+job.error:'');
+      if(!['queued','running'].includes(job.status))break;
+    }
+  } catch(err){result.textContent=String(err)} finally {button.disabled=false}
 };
 </script>
 </html>

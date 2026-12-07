@@ -43,6 +43,15 @@ export function makeServer(jobQueue = queue) {
       }
       const match = path.match(/^\/api\/jobs\/([0-9a-f-]{36})$/);
       if (req.method === 'GET' && match) return send(res, 200, await jobQueue.get(match[1]));
+      const chatMatch = path.match(/^\/api\/jobs\/([0-9a-f-]{36})\/messages$/);
+      if (req.method === 'POST' && chatMatch) {
+        let body = '';
+        for await (const chunk of req) {
+          body += chunk;
+          if (body.length > 8192) return send(res, 413, { error: 'Request too large' });
+        }
+        return send(res, 202, await jobQueue.sendChat(chatMatch[1], JSON.parse(body).message));
+      }
       const analysisMatch = path.match(/^\/api\/jobs\/([0-9a-f-]{36})\/analyze$/);
       if (req.method === 'POST' && analysisMatch) return send(res, 202, await jobQueue.requestDemoAnalysis(analysisMatch[1]));
       const reportMatch = path.match(/^\/api\/jobs\/([0-9a-f-]{36})\/report$/);

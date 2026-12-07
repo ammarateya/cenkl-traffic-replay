@@ -84,6 +84,7 @@ export class JobQueue {
       job.status = 'running'; job.updatedAt = new Date().toISOString(); await this.save(job);
       try {
         if (job.operation === 'analysis') await this.analyzeDemo(job);
+        else if (job.operation === 'chat') await this.continueChat(job);
         else if (job.request.type === 'github') await this.prepareGithub(job);
         else await this.runPreset(job);
       } catch (error) {
@@ -104,9 +105,38 @@ export class JobQueue {
     await readFile(join(dir, 'SETUP_CANDIDATE.md'), 'utf8');
     job.commit = commit;
     job.agentSummary = result.finalResponse;
+    job.threadId = thread.id;
+    job.messages = [{ role: 'assistant', text: result.finalResponse }];
     job.candidate = 'repo/SETUP_CANDIDATE.md';
     job.status = 'needs_review';
   }
+  async sendChat(id, message) {
+    const job = await this.get(id);
+    if (job.status !== 'needs_review' || !job.threadId) throw new Error('Setup conversation is not ready');
+    if (typeof message !== 'string' || !message.trim() || message.length > 4000) throw new Error('Invalid message');
+    job.messages ||= [];
+    job.messages.push({ role: 'user', text: message.trim() });
+    job.operation = 'chat';
+    job.status = 'queued';
+    await this.save(job);
+    this.pending.push(id);
+    queueMicrotask(() => this.drain());
+    return job;
+  }
+
+  async continueChat(job) {
+    const agent = await this.agentFactory();
+    const thread = agent.resumeThread(job.threadId, {
+      workingDirectory: join(this.storage, job.id, 'repo'),
+      sandboxMode: 'workspace-write', networkAccessEnabled: false, approvalPolicy: 'never'
+    });
+    const message = job.messages.at(-1).text;
+    const result = await thread.run(message + '\nUpdate SETUP_CANDIDATE.md if the setup changes. Do not run repository code or containers.');
+    job.messages.push({ role: 'assistant', text: result.finalResponse });
+    job.agentSummary = result.finalResponse;
+    job.status = 'needs_review';
+  }
+
   async runPreset(job) {
     const script = job.request.preset === 'gost' ? ['scripts/run-proxy.sh', 'once'] :
       ['scripts/run-xray.sh', job.request.preset];

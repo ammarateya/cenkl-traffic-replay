@@ -75,3 +75,5 @@ npm start
 ```
 
 Open <http://127.0.0.1:8081/demo>. Choose GOST, VMess, VLESS, or Trojan. **Run 50 flows** replays the first 50 local connections and verifies them. **Run CENKL analysis** processes the saved proxy-link capture and displays the cumulative score. Fifty connections make an illustrative demo, and the score should not be treated as a reliable estimate. This demo lowers the normal 100-connection minimum; Zeek RTT and CENKL packet-count filters can reduce the number used further. The input and captures remain in `work/`.
+
+The local service shows a follow-up conversation after a GitHub setup candidate is ready. It saves the messages and resumes the same Codex session. This prototype uses the Codex SDK, not OpenCode, and produces setup instructions without executing a build or smoke test. The hosted GitHub workflow remains a separate one-shot OpenRouter setup and smoke test. Conversations need a persistent server filesystem and the original Codex credentials.
