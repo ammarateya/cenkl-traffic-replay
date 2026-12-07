@@ -6,6 +6,66 @@ This prototype makes two Go programs exchange **dummy data in an ordered list of
 
 The direct demo is a local record-size test. The [proxy pipeline](PIPELINE.md) also captures the outer link for GOST, Xray, NaiveProxy, or WebTunnel and runs the published CENKL analysis tools. Neither mode reproduces packet timing or guarantees that a requested TLS record size becomes the same TCP segment size.
 
+## Setup and deployment
+
+The local demo runs on the operator's computer. It replays traffic through an existing proxy configuration and can run CENKL on the captured proxy link. The public submission form is currently paused. The hosted arbitrary-repository workflow runs a short replay test, and the full submission-to-score-to-email path is still being connected.
+
+### Local proxy demo
+
+1. Install Go 1.22 or later, Node.js 18 or later, Docker with Compose, Git, Rust and Cargo, Python 3, and OpenSSL. Start Docker Desktop or the Docker daemon.
+2. Clone this repository and open its directory:
+
+   ```sh
+   git clone https://github.com/ammarateya/cenkl-traffic-replay.git
+   cd cenkl-traffic-replay
+   ```
+
+3. Download the pinned CENKL source and model and build its analysis tool:
+
+   ```sh
+   scripts/setup-cenkl.sh
+   ```
+
+4. Import a locally available five-column TLS sample. The sample is private and is not included in the repo. It needs at least 50 connections for the demo:
+
+   ```sh
+   go run ./cmd/cenkl-sample-import -input /path/to/sample.tsv -output work/aaron-sample.json
+   ```
+
+   The importer assumes the supplied lengths exclude the five-byte TLS header. It adds five bytes. Direction 1 is client to server and 0 is server to client. See [PROXY.md](PROXY.md) for the input format.
+
+5. Start the service:
+
+   ```sh
+   cd service
+   npm install
+   npm start
+   ```
+
+6. Open <http://127.0.0.1:8081/demo>, choose GOST or an Xray configuration, and select **Run 50 flows**. Expand each flow to inspect the requested and observed TLS record sizes. Select **Run CENKL analysis** to analyze the saved proxy-link capture. The small sample is for demonstration, not a stable detectability estimate.
+
+Private samples, captures and job outputs are stored in the ignored `work/` directory. See [PIPELINE.md](PIPELINE.md) for capture and scoring details.
+
+### GitHub Actions
+
+Fork the repository and enable Actions in the fork. From its Actions tab:
+
+- **Combined CENKL batch test** downloads a public CESNET sample, replays two batches through GOST, scores them and merges their histograms before calculating one combined score. Download the results artifact from the run.
+- **Four-hour GOST throughput** measures verified replay throughput and saves a CSV. Its captures are deleted after verification, so that workflow cannot score the completed run.
+- **Submitted proxy smoke test** takes a public GitHub repository and setup notes. Add an OpenRouter key as the repository Actions secret `OPENROUTER_API_KEY` or `OPENROUTER`. The workflow proposes a Docker setup and tests a three-record replay. It can retry using test feedback. The new retry path is still being validated.
+
+The CESNET converter treats packet sizes as surrogate TLS record sizes. It does not recreate the original packet timing.
+
+### Server settings and reports
+
+For SMTP report delivery, copy the example configuration and fill in the operator's SMTP and optional OpenRouter settings:
+
+```sh
+cp service/.env.example service/.env
+```
+
+The local service loads this file at startup. A developer may enter an email address for a local preset model run. Automatic scoring and email delivery for an arbitrary submitted repository are not yet connected. See [SERVICE.md](SERVICE.md) for the exact settings, report preview and delivery commands, and hosted pilot configuration.
+
 ## Demo page
 
 With Docker Desktop running, start the local demo from this repository's root:
