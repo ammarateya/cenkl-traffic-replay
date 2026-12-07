@@ -25,6 +25,7 @@ jobs:
           git -C submitted/source rev-parse HEAD > revision
           printf '%s' "$NOTES" > submitted/notes.txt
       - name: Generate setup attempt 1
+        timeout-minutes: 3
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || secrets.OPENROUTER }}
         run: python3 hosted/prepare.py
@@ -85,6 +86,7 @@ jobs:
           git -C submitted/source rev-parse HEAD > revision
           printf '%s' "$NOTES" > submitted/notes.txt
       - name: Generate setup attempt 2
+        timeout-minutes: 3
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || secrets.OPENROUTER }}
         run: python3 hosted/prepare.py
@@ -145,6 +147,7 @@ jobs:
           git -C submitted/source rev-parse HEAD > revision
           printf '%s' "$NOTES" > submitted/notes.txt
       - name: Generate setup attempt 3
+        timeout-minutes: 3
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || secrets.OPENROUTER }}
         run: python3 hosted/prepare.py

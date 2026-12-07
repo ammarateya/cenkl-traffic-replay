@@ -12,8 +12,8 @@ for path in sorted(root.glob("*")):
         continue
     if path.name.lower().startswith(("readme", "dockerfile", "compose", "docker-compose")):
         with path.open("rb") as source:
-            docs[path.name] = source.read(12000).decode(errors="replace")
-    if len(docs) >= 8:
+            docs[path.name] = source.read(5000).decode(errors="replace")
+    if len(docs) >= 4:
         break
 
 prompt = pathlib.Path(__file__).with_name("SETUP_AGENT.md").read_text()
@@ -26,7 +26,7 @@ if pathlib.Path("previous/feedback.txt").exists():
     }
     prompt += "\nThe previous attempt failed. Use its output to revise the configuration."
 
-body = {"model": os.environ.get("OPENROUTER_MODEL", "recursive/flint-v1.1:free"), "messages": [
+body = {"model": os.environ.get("OPENROUTER_MODEL", "recursive/flint-v1.1:free"), "max_tokens": 3000, "messages": [
     {"role": "system", "content": prompt}, {"role": "user", "content": json.dumps(context)}]}
 request = urllib.request.Request("https://openrouter.ai/api/v1/chat/completions",
     data=json.dumps(body).encode(), headers={"Authorization": "Bearer " + os.environ["OPENROUTER_API_KEY"],
