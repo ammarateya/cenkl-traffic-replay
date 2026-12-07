@@ -26,7 +26,7 @@ if pathlib.Path("previous/feedback.txt").exists():
     }
     prompt += "\nThe previous attempt failed. Use its output to revise the configuration."
 
-body = {"model": "baidu/ernie-5.5-flash-preview:free", "messages": [
+body = {"model": os.environ.get("OPENROUTER_MODEL", "nvidia/nemotron-3-ultra-550b-a55b:free"), "messages": [
     {"role": "system", "content": prompt}, {"role": "user", "content": json.dumps(context)}]}
 request = urllib.request.Request("https://openrouter.ai/api/v1/chat/completions",
     data=json.dumps(body).encode(), headers={"Authorization": "Bearer " + os.environ["OPENROUTER_API_KEY"],
