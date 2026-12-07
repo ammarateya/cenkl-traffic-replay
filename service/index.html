@@ -15,11 +15,12 @@
 </form>
 <p><small>New repositories stop at a setup candidate for review. Preset model runs use synthetic traffic and are only pipeline checks; their scores do not measure realistic detectability.</small></p>
 <pre id="result" aria-live="polite">No job submitted.</pre>
+<p><a id="emailPreview" hidden target="_blank" rel="noopener">View email preview</a></p>
 <script>
 const type=document.querySelector('#type'), github=document.querySelector('#github'), presetBox=document.querySelector('#presetBox'), result=document.querySelector('#result');
 type.onchange=()=>{github.hidden=type.value!=='github';presetBox.hidden=type.value!=='preset'};
 document.querySelector('#form').onsubmit=async e=>{
-  e.preventDefault();result.textContent='Submitting…';
+  e.preventDefault();document.querySelector('#emailPreview').hidden=true;result.textContent='Submitting…';
   const data=type.value==='github'?{type:'github',url:document.querySelector('#url').value}:{type:'preset',preset:document.querySelector('#preset').value,sample:document.querySelector('#sample').value};
   try{
     const response=await fetch('/api/jobs',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
@@ -27,6 +28,7 @@ document.querySelector('#form').onsubmit=async e=>{
     result.textContent=`Job ${job.id}: queued`;
     const poll=setInterval(async()=>{
       try{const r=await fetch(`/api/jobs/${job.id}`);const j=await r.json();result.textContent=JSON.stringify(j,null,2)+(j.report?`\nReport: /api/jobs/${job.id}/report`:'')+(j.candidate?`\nCandidate: /api/jobs/${job.id}/candidate`:'');
+        if(j.status==='analyzed'){const link=document.querySelector('#emailPreview');link.href=`/api/jobs/${job.id}/email-preview`;link.hidden=false;}
         if(!['queued','running'].includes(j.status))clearInterval(poll);
       }catch(err){clearInterval(poll);result.textContent=String(err)}
     },1500);

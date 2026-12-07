@@ -26,7 +26,7 @@ The service clones a public GitHub repository, records its exact commit, and ask
 
 Supported automatic presets are `gost`, `vmess`, `vless`, `trojan`, `vless-ws`, and `vision`. `smoke` (the default) replays `examples/flows.json` and saves a capture. `model` generates 200 synthetic flows of 30 TLS records each, runs the existing capture script, invokes `analyze-cenkl.sh`, and writes `report.json`. The report is available at `GET /api/jobs/{id}/report`. Its input is synthetic and its score is only a pipeline check, not a defensible estimate of real-world detectability. NaiveProxy and gRPC require their separate per-flow runner and remain manual.
 
-The service does not send email, run a 12-hour job, or turn agent-generated setup instructions directly into Docker commands. Those steps need reviewed adapters, bounded worker execution, representative input, and report interpretation.
+The service does not automatically deliver result emails, run a 12-hour job, or turn agent-generated setup instructions directly into Docker commands. Those steps need reviewed adapters, bounded worker execution, representative input, and report interpretation.
 
 ## Hosted submission pilot
 
@@ -35,3 +35,23 @@ The Worker in `hosted/` serves the form and dispatches the submitted repository 
 Enable Actions and add the repository Actions secret `OPENROUTER_API_KEY` for the ERNIE 5.5 Flash free preview. Use GitHub-hosted runners for both jobs. The first generates an adapter and records the source revision. The second builds that revision on a fresh VM and runs the smoke test. Keep the submission code limited to trusted pilot participants.
 
 From `hosted/`, run `npx wrangler login`. Set each of the following with `npx wrangler secret put NAME`: `SUBMISSION_CODE` (pilot invitation), `GITHUB_TOKEN` (fine-grained token with Actions write scoped to the testbed), `RESEND_API_KEY`, and `RECEIPT_FROM` (verified sender). Run `npx wrangler deploy` and share the printed URL with pilot participants.
+
+## Developer report preview and SMTP delivery
+
+For a completed preset model job, the demo page links to an HTML email preview. The same view is available at `GET /api/jobs/{id}/email-preview`. It uses recorded results and does not call an AI model.
+
+From the repository root, preview an existing `report.json`:
+
+```sh
+node service/report-cli.js work/service-jobs/JOB_ID/report.json preview
+```
+
+The command writes a readable HTML file next to the JSON report. Optionally set `OPENROUTER_API_KEY` to request a brief AI explanation. Only a compact summary is sent to OpenRouter, never the capture or SMTP credentials. The report labels the explanation as AI-generated. If OpenRouter fails, it still produces the factual report. Review explanations for accuracy.
+
+To send a reviewed report, configure `SMTP_HOST`, `SMTP_PORT` (default 587 with STARTTLS), `SMTP_FROM`, and, if required, `SMTP_USER` and `SMTP_PASSWORD`. Set `SMTP_SECURE=true` for implicit TLS (typically port 465). Then explicitly run:
+
+```sh
+node service/report-cli.js work/service-jobs/JOB_ID/report.json send developer@example.com
+```
+
+The explicit send command requests an AI explanation again when the key is set. Use without the key for a deterministic report. SMTP acceptance does not guarantee delivery. The hosted GitHub submission currently performs a smoke test only and does not pass developer email addresses to its workflow or trigger this report command. The full submitted-proxy-to-CENKL-to-email pipeline remains to be connected.

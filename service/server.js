@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JobQueue } from './jobs.js';
+import { summarizeReport, formatReport } from './report.js';
 
 const serviceDir = dirname(fileURLToPath(import.meta.url));
 const root = resolve(serviceDir, '..');
@@ -44,6 +45,13 @@ export function makeServer(jobQueue = queue) {
         const job = await jobQueue.get(reportMatch[1]);
         if (job.status !== 'analyzed') return send(res, 404, { error: 'Report is not ready' });
         return send(res, 200, JSON.parse(await readFile(join(jobQueue.storage, job.id, 'report.json'), 'utf8')));
+      }
+      const previewMatch = path.match(/^\/api\/jobs\/([0-9a-f-]{36})\/email-preview$/);
+      if (req.method === 'GET' && previewMatch) {
+        const job = await jobQueue.get(previewMatch[1]);
+        if (job.status !== 'analyzed') return send(res, 404, { error: 'Report is not ready' });
+        const report = JSON.parse(await readFile(join(jobQueue.storage, job.id, 'report.json'), 'utf8'));
+        return send(res, 200, formatReport(summarizeReport(report)).html, 'text/html');
       }
       const candidateMatch = path.match(/^\/api\/jobs\/([0-9a-f-]{36})\/candidate$/);
       if (req.method === 'GET' && candidateMatch) {
