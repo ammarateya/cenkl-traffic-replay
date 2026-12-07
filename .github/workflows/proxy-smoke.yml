@@ -8,70 +8,196 @@ on:
       id: {required: true, type: string}
 permissions: {contents: read}
 jobs:
-  prepare:
+  prepare1:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
-      - name: Inspect submission
+      - name: Inspect repository
         env:
           REPO: ${{ inputs.repo }}
           NOTES: ${{ inputs.notes }}
         run: |
           [[ "$REPO" =~ ^https://github\.com/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/?$ ]]
-          mkdir submitted
+          mkdir -p submitted
           git clone --depth 1 -- "$REPO" submitted/source
           git -C submitted/source rev-parse HEAD > revision
           printf '%s' "$NOTES" > submitted/notes.txt
-      - name: Generate Docker configuration
+      - name: Generate setup attempt 1
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || secrets.OPENROUTER }}
         run: python3 hosted/prepare.py
       - uses: actions/upload-artifact@v4
-        with: {name: adapter, path: "adapter.yaml\nrevision"}
-  smoke:
-    needs: prepare
+        with:
+          name: adapter-1
+          path: |
+            adapter.yaml
+            revision
+  test1:
+    needs: prepare1
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      passed: ${{ steps.smoke.outputs.passed }}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
       - uses: actions/download-artifact@v4
-        with: {name: adapter}
-      - name: Replay through submitted proxy
+        with:
+          name: adapter-1
+      - name: Test setup attempt 1
+        id: smoke
         env:
           REPO: ${{ inputs.repo }}
         run: |
-          git init submitted/source
-          git -C submitted/source fetch --depth 1 "$REPO" "$(cat revision)"
-          git -C submitted/source checkout --detach FETCH_HEAD
-          mkdir -p work
-          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=server -addext subjectAltName=DNS:server -keyout work/server-key.pem -out work/server-cert.pem
-          docker compose -f compose.yaml build server
-          dc() { docker compose -f compose.yaml -f adapter.yaml "$@"; }
-          dc up -d --build server proxy-server proxy-client
-          records=$(jq '[.flows[].events | length] | add' examples/flows.json)
-          (( records > 0 && records * 10 <= 1000 ))
-          for attempt in {1..10}; do
-            if dc run --rm client && dc logs server | grep -F 'verified 3 TLS records'; then exit 0; fi
-            dc up -d --force-recreate server
-            sleep 2
-          done
-          exit 1
+          set +e
+          bash hosted/smoke.sh > feedback.txt 2>&1
+          status=$?
+          tail -c 20000 feedback.txt
+          if [ "$status" -eq 0 ]; then echo "passed=true" >> "$GITHUB_OUTPUT"; else echo "passed=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: attempt-1
+          path: |
+            adapter.yaml
+            feedback.txt
+  prepare2:
+    needs: test1
+    if: needs.test1.outputs.passed != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with:
+          name: attempt-1
+          path: previous
+      - name: Inspect repository
+        env:
+          REPO: ${{ inputs.repo }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          [[ "$REPO" =~ ^https://github\.com/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/?$ ]]
+          mkdir -p submitted
+          git clone --depth 1 -- "$REPO" submitted/source
+          git -C submitted/source rev-parse HEAD > revision
+          printf '%s' "$NOTES" > submitted/notes.txt
+      - name: Generate setup attempt 2
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || secrets.OPENROUTER }}
+        run: python3 hosted/prepare.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adapter-2
+          path: |
+            adapter.yaml
+            revision
+  test2:
+    needs: prepare2
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      passed: ${{ steps.smoke.outputs.passed }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with:
+          name: adapter-2
+      - name: Test setup attempt 2
+        id: smoke
+        env:
+          REPO: ${{ inputs.repo }}
+        run: |
+          set +e
+          bash hosted/smoke.sh > feedback.txt 2>&1
+          status=$?
+          tail -c 20000 feedback.txt
+          if [ "$status" -eq 0 ]; then echo "passed=true" >> "$GITHUB_OUTPUT"; else echo "passed=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: attempt-2
+          path: |
+            adapter.yaml
+            feedback.txt
+  prepare3:
+    needs: test2
+    if: needs.test2.outputs.passed != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with:
+          name: attempt-2
+          path: previous
+      - name: Inspect repository
+        env:
+          REPO: ${{ inputs.repo }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          [[ "$REPO" =~ ^https://github\.com/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/?$ ]]
+          mkdir -p submitted
+          git clone --depth 1 -- "$REPO" submitted/source
+          git -C submitted/source rev-parse HEAD > revision
+          printf '%s' "$NOTES" > submitted/notes.txt
+      - name: Generate setup attempt 3
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || secrets.OPENROUTER }}
+        run: python3 hosted/prepare.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adapter-3
+          path: |
+            adapter.yaml
+            revision
+  test3:
+    needs: prepare3
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      passed: ${{ steps.smoke.outputs.passed }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with:
+          name: adapter-3
+      - name: Test setup attempt 3
+        id: smoke
+        env:
+          REPO: ${{ inputs.repo }}
+        run: |
+          set +e
+          bash hosted/smoke.sh > feedback.txt 2>&1
+          status=$?
+          tail -c 20000 feedback.txt
+          if [ "$status" -eq 0 ]; then echo "passed=true" >> "$GITHUB_OUTPUT"; else echo "passed=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: attempt-3
+          path: |
+            adapter.yaml
+            feedback.txt
   report:
-    needs: [prepare, smoke]
+    needs: [test1, test2, test3]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Summarize replay result
+      - name: Summarize result
         env:
-          SETUP: ${{ needs.prepare.result }}
-          REPLAY: ${{ needs.smoke.result }}
+          A: ${{ needs.test1.outputs.passed }}
+          B: ${{ needs.test2.outputs.passed }}
+          C: ${{ needs.test3.outputs.passed }}
         run: |
-          case "$REPLAY" in
-            success) result="Passed. The replay client completed and the destination reported three verified TLS records." ;;
-            skipped) result="Replay skipped. Setup job result was $SETUP." ;;
-            *) result="Replay job ended with status $REPLAY. See the smoke job log for the failing step." ;;
-          esac
-          printf '## Replay result\n\n%s\n' "$result" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$A" == true || "$B" == true || "$C" == true ]]; then
+            echo '## Proxy replay passed' >> "$GITHUB_STEP_SUMMARY"
+            echo 'The destination verified the three scheduled TLS records.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '## Proxy replay did not pass' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Inspect the setup and test jobs and attempt artifacts for details.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi

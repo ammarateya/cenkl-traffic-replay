@@ -19,6 +19,13 @@ for path in sorted(root.glob("*")):
 prompt = pathlib.Path(__file__).with_name("SETUP_AGENT.md").read_text()
 context = {"docs": docs, "notes": pathlib.Path("submitted/notes.txt").read_text(),
            "base": pathlib.Path("compose.yaml").read_text()}
+if pathlib.Path("previous/feedback.txt").exists():
+    context["previous_attempt"] = {
+        "adapter": pathlib.Path("previous/adapter.yaml").read_text(errors="replace")[:20000],
+        "test_output": pathlib.Path("previous/feedback.txt").read_text(errors="replace")[-20000:],
+    }
+    prompt += "\nThe previous attempt failed. Use its output to revise the configuration."
+
 body = {"model": "baidu/ernie-5.5-flash-preview:free", "messages": [
     {"role": "system", "content": prompt}, {"role": "user", "content": json.dumps(context)}]}
 request = urllib.request.Request("https://openrouter.ai/api/v1/chat/completions",
