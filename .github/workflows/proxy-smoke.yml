@@ -28,6 +28,7 @@ jobs:
         timeout-minutes: 3
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || secrets.OPENROUTER }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL || 'recursive/flint-v1.1:free' }}
         run: python3 hosted/prepare.py
       - uses: actions/upload-artifact@v4
         with:
@@ -89,6 +90,7 @@ jobs:
         timeout-minutes: 3
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || secrets.OPENROUTER }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL || 'recursive/flint-v1.1:free' }}
         run: python3 hosted/prepare.py
       - uses: actions/upload-artifact@v4
         with:
@@ -150,6 +152,7 @@ jobs:
         timeout-minutes: 3
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || secrets.OPENROUTER }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL || 'recursive/flint-v1.1:free' }}
         run: python3 hosted/prepare.py
       - uses: actions/upload-artifact@v4
         with:

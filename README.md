@@ -52,7 +52,7 @@ Fork the repository and enable Actions in the fork. From its Actions tab:
 
 - **Combined CENKL batch test** downloads a public CESNET sample, replays two batches through GOST, scores them and merges their histograms before calculating one combined score. Download the results artifact from the run.
 - **Four-hour GOST throughput** measures verified replay throughput and saves a CSV. Its captures are deleted after verification, so that workflow cannot score the completed run.
-- **Submitted proxy smoke test** takes a public GitHub repository and setup notes. Add an OpenRouter key as the repository Actions secret `OPENROUTER_API_KEY` or `OPENROUTER`. The workflow proposes a Docker setup and tests a three-record replay. It can retry using test feedback. The new retry path is still being validated.
+- **Submitted proxy smoke test** takes a public GitHub repository and setup notes. Add an OpenRouter key as the repository Actions secret `OPENROUTER_API_KEY` or `OPENROUTER`. Set the repository Actions variable `OPENROUTER_MODEL` to a coding-capable model slug such as `moonshotai/kimi-k2.5` or `z-ai/glm-5.3`, according to your budget. The workflow proposes a Docker setup and tests a three-record replay. It can retry using test feedback. The new retry path is still being validated.
 
 The CESNET converter treats packet sizes as surrogate TLS record sizes. It does not recreate the original packet timing.
 
