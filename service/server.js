@@ -54,6 +54,23 @@ export function makeServer(jobQueue = queue) {
       }
       const analysisMatch = path.match(/^\/api\/jobs\/([0-9a-f-]{36})\/analyze$/);
       if (req.method === 'POST' && analysisMatch) return send(res, 202, await jobQueue.requestDemoAnalysis(analysisMatch[1]));
+      const flowsMatch = path.match(/^\/api\/jobs\/([0-9a-f-]{36})\/flows$/);
+      if (req.method === 'GET' && flowsMatch) {
+        const job = await jobQueue.get(flowsMatch[1]);
+        if (job.request.sample !== 'local50' || !job.runDirectory) return send(res, 404, { error: 'Replay flows are not ready' });
+        const input = JSON.parse(await readFile(join(jobQueue.storage, job.id, 'flows.json'), 'utf8'));
+        const logName = job.request.preset === 'gost' ? 'server-000001.log' : 'server.log';
+        const log = await readFile(join(root, job.runDirectory, logName), 'utf8');
+        const observed = {};
+        for (const line of log.split('\n')) {
+          const match = line.match(/\| (\S+) event=(\d+) direction=(\S+) expected_record=(\d+) observed_record=(\d+)/);
+          if (match) (observed[match[1]] ||= {})[match[2]] = Number(match[5]);
+        }
+        return send(res, 200, input.flows.map(flow => ({
+          id: flow.id,
+          events: flow.events.map((event, index) => ({ ...event, observed: observed[flow.id]?.[index + 1] ?? null }))
+        })));
+      }
       const reportMatch = path.match(/^\/api\/jobs\/([0-9a-f-]{36})\/report$/);
       if (req.method === 'GET' && reportMatch) {
         const job = await jobQueue.get(reportMatch[1]);

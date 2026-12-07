@@ -14,15 +14,37 @@ button { margin: 1rem .5rem 0 0; } pre { white-space: pre-wrap; background: #f3f
 <select id="proxy"><option value="gost">GOST</option><option value="vmess">Xray VMess</option><option value="vless">Xray VLESS</option><option value="trojan">Xray Trojan</option></select>
 <div><button id="start">Run 50 flows</button><button id="analyze" disabled>Run CENKL analysis</button></div>
 <pre id="status" aria-live="polite">Ready.</pre>
+<section id="flows"></section>
 <p><small>The sample stays on this computer. Fifty flows make a useful demonstration, but the score can be unstable.</small></p>
 <script>
 const statusBox = document.querySelector('#status'), start = document.querySelector('#start'), analyze = document.querySelector('#analyze');
 let jobId;
+async function showFlows() {
+  const response = await fetch('/api/jobs/' + jobId + '/flows');
+  if (!response.ok) throw Error('Could not load replayed flow details');
+  const flows = await response.json();
+  const section = document.querySelector('#flows');
+  section.replaceChildren();
+  const heading = document.createElement('h2');
+  heading.textContent = 'Replayed flows';
+  section.append(heading);
+  for (const [index, flow] of flows.entries()) {
+    const details = document.createElement('details');
+    const title = document.createElement('summary');
+    title.textContent = 'Flow ' + (index + 1) + ' · ' + flow.events.length + ' records';
+    const list = document.createElement('pre');
+    list.textContent = flow.events.map((event, i) =>
+      (i + 1) + '. ' + (event.direction === 'client_to_server' ? 'Client → server' : 'Server → client') +
+      ' · requested ' + event.size + ' bytes · observed ' +
+      (event.observed === null ? 'unavailable' : event.observed + ' bytes')).join('\n');
+    details.append(title, list); section.append(details);
+  }
+}
 async function watch() {
   for (;;) {
     const response = await fetch('/api/jobs/' + jobId), job = await response.json();
     if (!response.ok) throw Error(job.error || 'Could not read job');
-    if (job.status === 'replayed') { statusBox.textContent = 'Replay complete. All 50 connections were verified. The proxy capture is saved. Run CENKL to analyze it.'; analyze.disabled = false; start.disabled = false; return; }
+    if (job.status === 'replayed') { await showFlows(); statusBox.textContent = 'Replay complete. All 50 connections were verified. The proxy capture is saved. Run CENKL to analyze it.'; analyze.disabled = false; start.disabled = false; return; }
     if (job.status === 'analyzed') {
       const result = await (await fetch('/api/jobs/' + jobId + '/report')).json();
       statusBox.textContent = 'CENKL analysis complete\n\nProxy: ' + result.preset + '\nInput connections: ' + result.inputFlows + '\nOuter connections accepted by Zeek: ' + result.acceptedOuterFlows + '\nCumulative KL divergence through packet ' + result.cumulative.length + ': ' + result.cumulative.at(-1).toFixed(3) + '\n\n' + result.caveat + '\nThe model also filters out connections with fewer than 10 TLS data packets.';
@@ -34,7 +56,7 @@ async function watch() {
   }
 }
 start.onclick = async () => {
-  start.disabled = true; analyze.disabled = true; statusBox.textContent = 'Starting…';
+  start.disabled = true; analyze.disabled = true; document.querySelector('#flows').replaceChildren(); statusBox.textContent = 'Starting…';
   try {
     const r = await fetch('/api/jobs', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({type:'preset',preset:document.querySelector('#proxy').value,sample:'local50'})});
     const j = await r.json(); if (!r.ok) throw Error(j.error); jobId = j.id; await watch();
