@@ -213,7 +213,7 @@ export class JobQueue {
     const accepted = Number(output.match(/Zeek accepted (\d+)/)?.[1] ?? 0);
     const report = { preset: job.request.preset, input: 'Aaron local sample, first 50 connections',
       inputFlows: 50, acceptedOuterFlows: accepted, cumulative, delta,
-      caveat: 'Small demonstration sample. Scores can be unstable and are not a reliable detectability assessment.' };
+      caveat: '50 flows are used for demonstration purposes only. The resulting score is not representative.' };
     await writeFile(join(this.storage, job.id, 'report.json'), JSON.stringify(report, null, 2));
     job.report = `work/service-jobs/${job.id}/report.json`;
     job.status = 'analyzed';
